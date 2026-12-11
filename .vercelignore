@@ -1,0 +1,6 @@
+presentation/
+node_modules/
+.git/
+tests/
+tools/
+README.md
