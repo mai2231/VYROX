@@ -47,7 +47,7 @@ Success looks like: a friend installs Expo Go, opens the app, browses the 24 pro
 - Expo managed workflow, **Expo SDK 58** (`expo 58.x`, React Native 0.89, React 19.3), TypeScript strict.
 - **Expo Router** for navigation and typed routes.
 - `@react-native-async-storage/async-storage` for persistence.
-- Bundled fonts (`@expo-google-fonts/anton`, `@expo-google-fonts/inter`) and bundled icons (`lucide-react-native` + `react-native-svg`) so the chrome works without network. `expo-image-picker` is used only for the local proof-of-payment preview.
+- Bundled fonts (`@expo-google-fonts/anton`, `@expo-google-fonts/inter`) and bundled icons (`lucide-react-native` + `react-native-svg`) so the chrome works without network. `expo-image` handles remote product photos; a styled fallback panel (category label + red accent) replaces any image that fails to load. `expo-image-picker` is used only for the local proof-of-payment preview.
 - Product photos remain remote Unsplash URLs (as in the web catalogue) with a bundled per-category fallback image.
 - New code lives in a new `mobile/` directory in this repository; the web project is unaffected.
 - No new backend or network calls beyond image fetching.
@@ -150,7 +150,7 @@ Money is integer pesos (as on web). Cart lines are keyed `${productId}|${color}|
 - **Colour tokens:** ink `#111111`, red `#E31B32`, red-dark `#C4162B`, red-bright `#F0354B`, charcoal `#1C1C1F`, plus theme-aware surface, panel, line, body, subtle, muted. Light: white surfaces, `#F5F5F5` panels, `#E1E1E4` lines. Dark: `#111111` background, `#1C1C1F` panels, white text.
 - **Type:** Anton for display/headlines, Inter for body and UI, uppercase + wide tracking for eyebrows, labels, and badges.
 - **Components:** shared Button variants (primary, outline, dark, ghost), Input with error text, Badge/chip, Price (with compare-at strike), RatingStars, ProductCard, CategoryTile, QtyStepper, EmptyState, Toast, bottom Sheet/Modal, ScreenHeader.
-- **Motion:** a small Reanimated set — screen fades, card reveals, sheet slide, bag badge pop — and it honours the OS "Reduce Motion" setting.
+- **Motion:** a small set built on React Native's `Animated` (screen fades, card reveals, sheet slide, bag badge pop), honouring the OS "Reduce Motion" setting. No extra animation dependency.
 - **Accessibility:** labelled controls, minimum 44pt touch targets, sufficient contrast in both themes, screen-reader labels on icon-only buttons.
 
 ## Edge cases and states
@@ -159,7 +159,7 @@ Money is integer pesos (as on web). Cart lines are keyed `${productId}|${color}|
 - Unknown product id shows a not-found screen instead of crashing.
 - Out-of-stock and low-stock products are clearly marked and blocked from adding.
 - Invalid or under-minimum coupons show the exact reason; totals never go negative. Express adds ₱150 even when base shipping is free.
-- Missing/unreachable product images fall back to bundled category art.
+- Missing/unreachable product images show a styled fallback panel instead of collapsing the grid.
 - Long product names wrap without breaking the grid.
 - Keyboard avoids covering form inputs; safe-area insets respected on all screens.
 - Guest state works end to end; signing out leaves orders, addresses, bag, and wishlist intact.
