@@ -249,14 +249,19 @@ export const initProductInteractions = () => {
         toast('Removed from comparison.', { type: 'info', title: 'Comparison' });
       } else {
         const result = store.addCompared(id);
-        if (!result.ok) {
-          toast('Compare up to 4 products.', { type: 'info', title: 'Comparison full' });
+        if (!result.added) {
+          toast(result.reason === 'max' ? 'Compare up to 4 products.' : 'Already in comparison.', { type: 'info', title: 'Comparison' });
           return;
         }
         cmp.setAttribute('aria-pressed', 'true');
         cmp.setAttribute('aria-label', `Remove from comparison ${escapeHtml(product?.name ?? id)}`);
         toast('Added to comparison.', { title: 'Comparison' });
       }
+      $$(`[data-compare="${id}"]`).forEach((button) => {
+        const pressed = store.isCompared(id);
+        button.setAttribute('aria-pressed', String(pressed));
+        button.setAttribute('aria-label', `${pressed ? 'Remove from' : 'Add to'} comparison ${escapeHtml(product?.name ?? id)}`);
+      });
       return;
     }
   });

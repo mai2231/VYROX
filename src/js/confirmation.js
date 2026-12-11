@@ -1,5 +1,5 @@
 /** Order confirmation page: populates the placed order summary from demo data. */
-import { $, escapeHtml, money } from './ui.js';
+import { $, $$, escapeHtml, money } from './ui.js';
 import { getOrders } from './store.js';
 import { demoOrders } from './data/catalog.js';
 

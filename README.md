@@ -33,15 +33,19 @@ npm test
 
 - Build output: `dist/css/vyrox.css` and rendered HTML in the repo root (incl. `admin/`).
 - Dev server: `node tools/serve.mjs` → `http://localhost:4173/`
-- QA checks: `node tools/check-site.mjs`
+- QA checks:
+  - `npm run qa:site` — static link/image/meta QA across all pages
+  - `npm run qa:runtime` — headless Chrome audit of every page at desktop/tablet/mobile widths
+  - `npm run qa:flows` — headless Chrome interaction suite for storefront + admin flows
 
 ## What was built (Phase 1)
 
-### 19 storefront pages
+### 21 storefront pages
 `index.html`, `shop.html`, `product-details.html`, `categories.html`, `cart.html`,
 `checkout.html`, `login.html`, `register.html`, `forgot-password.html`, `profile.html`,
 `addresses.html`, `wishlist.html`, `orders.html`, `tracking.html`, `about.html`,
-`contact.html`, `faq.html`, `privacy-policy.html`, `terms.html`
+`contact.html`, `faq.html`, `privacy-policy.html`, `terms.html`, `compare.html`,
+`confirmation.html`
 
 ### 12 admin pages (`admin/`)
 `index.html` (dashboard), `products.html`, `categories.html`, `orders.html`,
@@ -125,10 +129,11 @@ src/
         account.js, auth.js, shop.js, categories.js, content.js,
         admin.js, admin-products.js, admin-orders.js, admin-inventory.js, admin-misc.js
   data/ catalog.js               # 24 products, 8 categories, demo orders/customers/coupons/reviews
-  pages/  *.html + admin/*.html  # 31 page bodies (front-matter @title/@desc/@page)
+  pages/  *.html + admin/*.html  # 33 page bodies (front-matter @title/@desc/@page)
 partials/ head.html header.html footer.html overlays.html scripts.html
-            admin-head.html admin-shell.html admin-scripts.html
-tools/  build-html.mjs serve.mjs check-site.mjs build-icons.mjs build-fallbacks.mjs
+            admin-head.html admin-shell.html admin-overlays.html admin-scripts.html
+tools/  build-html.mjs serve.mjs check-site.mjs audit-browser.mjs audit-interactions.mjs
+        build-icons.mjs build-fallbacks.mjs
 tests/  pricing.test.mjs store.test.mjs validation.test.mjs site.test.mjs
 assets/ logo/ icons/lucide-sprite.svg images/fallback/*.svg
 dist/css/vyrox.css               # compiled bundle (built output)
@@ -145,10 +150,12 @@ dist/css/vyrox.css               # compiled bundle (built output)
 ✔ site:    all 33 page entries boot without throwing
 ```
 
-- All 31 pages exist
+- All 33 pages exist
 - All 27 keyframes present in compiled CSS
 - 0 unresolvable internal links or missing local images
 - No duplicate IDs; every page has title, skip link, footer
+- Runtime audit: 99 page/width loads (33 pages × 3 viewports), 0 console errors, 0 failed requests, 0 horizontal overflow
+- Interaction audit: 109 real user-flow checks across storefront and admin, 0 failures
 
 ## Remaining issues (Phase 1, known)
 

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Users — VYROX Admin @desc: Sample admin user management: staff, managers, invites, suspend/activate. @page: users</title>
-  <meta name="description" content="VYROX — Your World. Your Rules. Premium general commerce, built for the bold.">
+  <title>Users — VYROX Admin</title>
+  <meta name="description" content="Sample admin user management: staff, managers, invites, suspend/activate.">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#111111">
   <link rel="icon" href="../assets/logo/favicon.svg" type="image/svg+xml">
@@ -103,7 +103,7 @@
       </button>
       <div class="hidden min-w-0 sm:block">
         <p class="text-[9px] font-bold uppercase tracking-brand text-subtle">VYROX Console</p>
-        <p class="truncate text-xs font-semibold text-body" data-admin-crumb>Users — VYROX Admin @desc: Sample admin user management: staff, managers, invites, suspend/activate. @page: users</p>
+        <p class="truncate text-xs font-semibold text-body" data-admin-crumb>Users — VYROX Admin</p>
       </div>
       <div class="ml-auto flex items-center gap-2 sm:gap-3">
         <span class="demo-chip hidden sm:inline-flex">Sample data</span>
@@ -173,6 +173,20 @@
     </footer>
   </div>
 </div>
+<!-- admin-only feedback layers: confirm dialog + toasts -->
+<div id="confirm-modal" class="fixed inset-0 z-[95] hidden items-center justify-center bg-ink/70 p-4 backdrop-blur-sm" data-confirm-modal role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="w-full max-w-sm border border-line bg-surface p-6 shadow-panel anim-scale-in">
+    <p class="eyebrow">Please confirm</p>
+    <h2 id="confirm-title" data-confirm-title class="mt-2 font-display text-2xl uppercase">Are you sure?</h2>
+    <p data-confirm-body class="mt-2 text-sm text-subtle">This demo action cannot be undone.</p>
+    <div class="mt-6 flex justify-end gap-2">
+      <button type="button" class="btn btn-outline btn-sm" data-confirm-cancel>Cancel</button>
+      <button type="button" class="btn btn-primary btn-sm" data-confirm-ok>Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div data-toast-host class="pointer-events-none fixed bottom-4 right-4 z-[100] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2" aria-live="polite" aria-atomic="false"></div>
   <script type="module" src="../src/js/main.js"></script>
 </body>
 </html>

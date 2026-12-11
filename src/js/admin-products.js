@@ -8,7 +8,7 @@ const fallbackImage = (slug) => `${document.body.dataset.root || '../'}assets/im
 
 const categoryName = (slug) => catalogCategories.find((category) => category.slug === slug)?.name ?? slug;
 
-const state = { search: '', category: 'all', stock: 'all', status: 'all' };
+const state = { search: '', category: 'all', status: 'all' };
 
 const adminState = () => getAdminState();
 const overrides = () => adminState().products ?? {};
@@ -18,7 +18,7 @@ const mergedProducts = () => [...newProducts(), ...products].map((product) => {
   const patch = overrides()[product.id] ?? {};
   const merged = { ...product, ...patch };
   merged.categoryName = merged.categoryName || categoryName(merged.category);
-  merged.status = merged.status || 'published';
+  merged.status = merged.status || 'active';
   merged.stock = Number(merged.stock ?? 0);
   merged.price = Number(merged.price ?? 0);
   return merged;
@@ -28,6 +28,7 @@ const saveProducts = (list) => setAdminState({ newProducts: list });
 
 const statusBadge = (status) => {
   const map = {
+    active: 'status status-delivered',
     published: 'status status-delivered',
     draft: 'status status-pending',
     archived: 'status status-cancelled'
@@ -44,14 +45,13 @@ const row = (product) => `
         </span>
         <div class="min-w-0">
           <p class="truncate text-xs font-semibold">${escapeHtml(product.name)}</p>
-          <p class="text-[10px] text-subtle">${escapeHtml(product.id)}</p>
+          <p class="text-[10px] text-subtle">${escapeHtml(product.categoryName)} · ${escapeHtml(product.id)}</p>
         </div>
       </div>
     </td>
-    <td class="hidden md:table-cell"><span class="text-[11px]">${escapeHtml(product.categoryName)}</span></td>
-    <td class="text-right font-semibold">${money(product.price)}</td>
+    <td class="hidden sm:table-cell text-right font-semibold">${money(product.price)}</td>
     <td class="text-right"><span class="text-xs font-semibold ${product.stock < 5 ? 'text-red' : product.stock <= 12 ? 'text-amber-600 dark:text-amber-300' : ''}">${product.stock}</span></td>
-    <td class="hidden sm:table-cell">${statusBadge(product.status)}</td>
+    <td>${statusBadge(product.status)}</td>
     <td class="text-right">
       <div class="flex justify-end gap-1">
         <button type="button" class="icon-btn !h-8 !w-8" data-product-edit="${escapeHtml(product.id)}" aria-label="Edit ${escapeHtml(product.name)}">${icon('pencil', 'h-3.5 w-3.5')}</button>
@@ -65,39 +65,44 @@ const render = () => {
   if (!body) return;
   const query = state.search.trim().toLowerCase();
   const list = mergedProducts().filter((product) => {
-    if (product.status === 'archived' && state.status !== 'archived' && state.status !== 'all') return false;
     if (state.status !== 'all' && product.status !== state.status) return false;
     if (state.category !== 'all' && product.category !== state.category) return false;
-    if (state.stock === 'low' && product.stock > 12) return false;
-    if (state.stock === 'out' && product.stock > 0) return false;
     if (query && !`${product.name} ${product.id} ${product.categoryName}`.toLowerCase().includes(query)) return false;
     return true;
   });
   body.innerHTML = list.map(row).join('');
-  const empty = $('[data-admin-products-empty]');
-  empty?.classList.toggle('hidden', list.length > 0);
   $$('[data-admin-products-count]').forEach((node) => { node.textContent = String(list.length); });
+  $$('[data-admin-products-total]').forEach((node) => { node.textContent = String(mergedProducts().length); });
 };
 
-const modal = () => $('[data-product-modal]');
+const modal = () => $('[data-admin-product-modal]');
 
 const openModal = (product = null) => {
   const panel = modal();
   if (!panel) return;
   panel.classList.add('is-open');
   panel.dataset.editing = product?.id ?? '';
-  $('[data-product-modal-title]').textContent = product ? 'Edit product' : 'New product';
-  const form = $('[data-product-form]');
+  const title = $('[data-admin-modal-title]');
+  if (title) title.textContent = product ? 'Edit product' : 'New product';
+  const form = $('[data-admin-product-form]');
+  form?.reset();
   const set = (name, value) => {
     const field = form?.querySelector(`[name="${name}"]`);
     if (field) field.value = value ?? '';
   };
+  set('id', product?.id ?? '');
   set('name', product?.name ?? '');
   set('category', product?.category ?? catalogCategories[0].slug);
-  set('price', product?.price ?? '');
-  set('stock', product?.stock ?? '');
   set('status', product?.status ?? 'draft');
+  set('price', product?.price ?? '');
+  set('compareAt', product?.compareAt ?? '');
+  set('stock', product?.stock ?? '');
   set('description', product?.description ?? '');
+  const preview = $('[data-admin-image-preview]');
+  if (preview) {
+    if (product?.images?.[0]) preview.src = product.images[0];
+    preview.classList.toggle('hidden', !product?.images?.[0]);
+  }
   form?.querySelector('[name="name"]')?.focus();
 };
 
@@ -105,12 +110,14 @@ const closeModal = () => modal()?.classList.remove('is-open');
 
 const submitProduct = (form) => {
   const data = new FormData(form);
-  const id = form.closest('[data-product-modal]')?.dataset.editing || '';
+  const id = String(data.get('id') || form.closest('[data-admin-product-modal]')?.dataset.editing || '');
+  const category = String(data.get('category') || 'general');
   const patch = {
     name: String(data.get('name') || 'Untitled product').trim(),
-    category: String(data.get('category') || 'general'),
-    categoryName: categoryName(String(data.get('category') || 'general')),
+    category,
+    categoryName: categoryName(category),
     price: Math.max(0, Number(data.get('price')) || 0),
+    compareAt: Math.max(0, Number(data.get('compareAt')) || 0) || null,
     stock: Math.max(0, Math.round(Number(data.get('stock')) || 0)),
     status: String(data.get('status') || 'draft'),
     description: String(data.get('description') || '').trim()
@@ -148,14 +155,22 @@ export const initAdminProducts = () => {
 
   $('[data-admin-product-search]')?.addEventListener('input', (event) => { state.search = event.target.value; render(); });
   $('[data-admin-product-category]')?.addEventListener('change', (event) => { state.category = event.target.value; render(); });
-  $('[data-admin-product-stock]')?.addEventListener('change', (event) => { state.stock = event.target.value; render(); });
   $('[data-admin-product-status]')?.addEventListener('change', (event) => { state.status = event.target.value; render(); });
 
   $('[data-admin-product-new]')?.addEventListener('click', () => openModal());
-  $$('[data-product-modal-close], [data-product-modal-cancel]').forEach((button) => button.addEventListener('click', closeModal));
+  $$('[data-admin-modal-close]').forEach((button) => button.addEventListener('click', closeModal));
   modal()?.addEventListener('click', (event) => { if (event.target === modal()) closeModal(); });
 
-  $('[data-product-form]')?.addEventListener('submit', (event) => {
+  $('[data-admin-image-input]')?.addEventListener('change', (event) => {
+    const file = event.target.files?.[0];
+    const preview = $('[data-admin-image-preview]');
+    if (!file || !preview) return;
+    const url = URL.createObjectURL(file);
+    preview.src = url;
+    preview.classList.remove('hidden');
+  });
+
+  $('[data-admin-product-form]')?.addEventListener('submit', (event) => {
     event.preventDefault();
     submitProduct(event.target);
   });
@@ -190,7 +205,7 @@ const categoryRows = () => {
   const statuses = admin.categoryStatus ?? {};
   return [...catalogCategories, ...added].map((category) => ({
     ...category,
-    status: statuses[category.slug] ?? 'active',
+    status: statuses[category.slug] ?? category.status ?? 'active',
     count: products.filter((product) => product.category === category.slug).length
   }));
 };
@@ -198,8 +213,7 @@ const categoryRows = () => {
 const renderCategories = () => {
   const body = $('[data-admin-categories-body]');
   if (!body) return;
-  const query = String($('[data-admin-category-search]')?.value ?? '').trim().toLowerCase();
-  const list = categoryRows().filter((category) => !query || `${category.name} ${category.slug}`.toLowerCase().includes(query));
+  const list = categoryRows();
   body.innerHTML = list.map((category) => `
     <tr>
       <td>
@@ -208,15 +222,13 @@ const renderCategories = () => {
           <div><p class="text-xs font-semibold">${escapeHtml(category.name)}</p><p class="text-[10px] text-subtle">/shop.html?category=${escapeHtml(category.slug)}</p></div>
         </div>
       </td>
-      <td class="hidden md:table-cell text-[11px] text-subtle">${escapeHtml(category.tagline || '—')}</td>
+      <td class="hidden sm:table-cell text-[11px] text-subtle">${escapeHtml(category.tagline || '—')}</td>
       <td class="text-right font-semibold">${category.count}</td>
       <td><span class="status ${category.status === 'active' ? 'status-delivered' : 'status-cancelled'}">${escapeHtml(category.status)}</span></td>
       <td class="text-right">
         <button type="button" class="btn btn-outline btn-sm" data-category-toggle="${escapeHtml(category.slug)}">${category.status === 'active' ? 'Hide' : 'Show'}</button>
       </td>
     </tr>`).join('');
-  const empty = $('[data-admin-categories-empty]');
-  empty?.classList.toggle('hidden', list.length > 0);
   $$('[data-admin-categories-count]').forEach((node) => { node.textContent = String(list.length); });
 };
 
@@ -224,17 +236,18 @@ export const initAdminCategories = () => {
   if (!$('[data-admin-categories-body]')) return;
   renderCategories();
 
-  $('[data-admin-category-search]')?.addEventListener('input', renderCategories);
+  const categoryModal = () => $('[data-admin-category-modal]');
+  const closeCategory = () => categoryModal()?.classList.remove('is-open');
 
   $('[data-admin-category-new]')?.addEventListener('click', () => {
-    const panel = $('[data-category-modal]');
-    panel?.classList.add('is-open');
-    $('[data-category-form]')?.reset();
-    $('[data-category-form] [name="name"]')?.focus();
+    $('[data-admin-category-form]')?.reset();
+    categoryModal()?.classList.add('is-open');
+    $('[data-admin-category-form] [name="name"]')?.focus();
   });
-  $$('[data-category-modal-close], [data-category-modal-cancel]').forEach((button) => button.addEventListener('click', () => $('[data-category-modal]')?.classList.remove('is-open')));
+  $$('[data-admin-category-modal-close]').forEach((button) => button.addEventListener('click', closeCategory));
+  categoryModal()?.addEventListener('click', (event) => { if (event.target === categoryModal()) closeCategory(); });
 
-  $('[data-category-form]')?.addEventListener('submit', (event) => {
+  $('[data-admin-category-form]')?.addEventListener('submit', (event) => {
     event.preventDefault();
     const data = new FormData(event.target);
     const name = String(data.get('name') || '').trim();
@@ -242,8 +255,12 @@ export const initAdminCategories = () => {
     const slug = String(data.get('slug') || name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const admin = adminState();
     const added = admin.newCategories ?? [];
-    setAdminState({ newCategories: [...added, { slug, name, tagline: String(data.get('tagline') || '').trim(), icon: 'package', count: 0 }] });
-    $('[data-category-modal]')?.classList.remove('is-open');
+    const status = String(data.get('status') || 'active');
+    setAdminState({
+      newCategories: [...added, { slug, name, tagline: String(data.get('tagline') || '').trim(), icon: 'package', count: 0 }],
+      categoryStatus: { ...(admin.categoryStatus ?? {}), [slug]: status }
+    });
+    closeCategory();
     event.target.reset();
     renderCategories();
     toast(`${name} added to the demo category list.`, { title: 'Category created' });

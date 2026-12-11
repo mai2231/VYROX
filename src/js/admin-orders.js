@@ -4,7 +4,7 @@ import { demoCustomers } from './data/catalog.js';
 import { getAdminState, setAdminState } from './store.js';
 import { effectiveOrders, exportCsv, paymentLabel, statusClass } from './admin.js';
 
-const readStatus = (order) => order.status;
+const itemCount = (order) => (order.items ?? []).reduce((sum, item) => sum + Number(item.qty || 0), 0);
 
 const orderRow = (order) => `
   <tr>
@@ -16,44 +16,58 @@ const orderRow = (order) => `
       <p class="text-xs font-semibold">${escapeHtml(order.customer)}</p>
       <p class="text-[10px] text-subtle">${escapeHtml(order.region || '—')}</p>
     </td>
-    <td class="hidden md:table-cell text-[11px]">${escapeHtml(order.method || '—')}</td>
+    <td class="hidden md:table-cell text-[11px]">${itemCount(order)}</td>
     <td class="text-right font-semibold">${money(order.total)}</td>
+    <td><span class="text-[10px] font-semibold ${order.payment === 'paid' ? 'text-emerald-600 dark:text-emerald-400' : order.payment === 'refunded' ? 'text-subtle' : 'text-amber-600 dark:text-amber-300'}">${escapeHtml(paymentLabel(order.payment))}</span></td>
     <td><span class="${statusClass(order.status)}">${escapeHtml(order.status)}</span></td>
-    <td class="hidden sm:table-cell"><span class="text-[10px] font-semibold ${order.payment === 'paid' ? 'text-emerald-600 dark:text-emerald-400' : order.payment === 'refunded' ? 'text-subtle' : 'text-amber-600 dark:text-amber-300'}">${escapeHtml(paymentLabel(order.payment))}</span></td>
     <td class="text-right">
       <button type="button" class="text-[10px] font-bold uppercase tracking-wide2 text-red" data-order-view="${escapeHtml(order.id)}">View</button>
     </td>
   </tr>`;
 
-const initOrderFilters = ({ body, count, search, status }) => {
-  const render = () => {
-    if (!body) return;
-    const query = String(search?.value ?? '').trim().toLowerCase();
-    const statusValue = status?.value ?? 'all';
-    const list = effectiveOrders().filter((order) => {
-      if (statusValue !== 'all' && order.status !== statusValue) return false;
-      if (query && !`${order.id} ${order.customer} ${order.method} ${order.region}`.toLowerCase().includes(query)) return false;
-      return true;
-    });
-    body.innerHTML = list.map(orderRow).join('');
-    $('[data-admin-orders-empty]')?.classList.toggle('hidden', list.length > 0);
-    $$(count).forEach((node) => { node.textContent = String(list.length); });
-  };
-  search?.addEventListener('input', render);
-  status?.addEventListener('change', render);
-  render();
-  return render;
+const readFilters = () => ({
+  query: String($('[data-admin-order-search]')?.value ?? '').trim().toLowerCase(),
+  status: $('[data-admin-order-status]')?.value ?? 'all',
+  payment: $('[data-admin-order-payment]')?.value ?? 'all'
+});
+
+const filteredOrders = () => {
+  const { query, status, payment } = readFilters();
+  return effectiveOrders().filter((order) => {
+    if (status !== 'all' && order.status !== status) return false;
+    if (payment !== 'all' && order.payment !== payment) return false;
+    return !query || `${order.id} ${order.customer} ${order.method} ${order.region}`.toLowerCase().includes(query);
+  });
+};
+
+const setKpis = () => {
+  const all = effectiveOrders();
+  $$('[data-admin-orders-total]').forEach((node) => { node.textContent = String(all.length); });
+  $$('[data-admin-orders-pending]').forEach((node) => { node.textContent = String(all.filter((order) => order.status === 'pending').length); });
+  $$('[data-admin-orders-revenue]').forEach((node) => { node.textContent = money(all.filter((order) => order.payment === 'paid').reduce((sum, order) => sum + Number(order.total || 0), 0)); });
+};
+
+const renderOrders = () => {
+  const body = $('[data-admin-orders-body]');
+  if (!body) return;
+  const list = filteredOrders();
+  body.innerHTML = list.map(orderRow).join('');
+  $$('[data-admin-orders-count]').forEach((node) => { node.textContent = String(list.length); });
+  setKpis();
 };
 
 const drawer = () => $('[data-admin-order-drawer]');
-const closeDrawer = () => drawer()?.classList.remove('is-open');
+const closeDrawer = () => {
+  drawer()?.classList.remove('is-open');
+  drawer()?.setAttribute('aria-hidden', 'true');
+};
 
 const openOrder = (id) => {
   const order = effectiveOrders().find((item) => item.id === id);
-  const host = $('[data-admin-order-view]');
+  const host = $('[data-admin-order-detail]');
   if (!order || !host) return;
   host.innerHTML = `
-    <div class="flex items-start justify-between gap-3 border-b border-line p-5">
+    <div class="flex items-start justify-between gap-3 border-b border-line pb-4">
       <div>
         <p class="text-[9px] font-bold uppercase tracking-brand text-subtle">Order</p>
         <h2 class="mt-1 font-display text-2xl uppercase leading-none">${escapeHtml(order.id)}</h2>
@@ -61,7 +75,7 @@ const openOrder = (id) => {
       </div>
       <button type="button" class="icon-btn" data-admin-order-close aria-label="Close order">${icon('x', 'h-4 w-4')}</button>
     </div>
-    <div class="space-y-5 p-5">
+    <div class="space-y-5 pt-5">
       <div class="flex flex-wrap gap-2">
         <span class="${statusClass(order.status)}">${escapeHtml(order.status)}</span>
         <span class="status ${order.payment === 'paid' ? 'status-paid' : order.payment === 'refunded' ? 'status-refunded' : 'status-unpaid'}">${escapeHtml(paymentLabel(order.payment))}</span>
@@ -98,21 +112,21 @@ const openOrder = (id) => {
       </div>
     </div>`;
   drawer()?.classList.add('is-open');
+  drawer()?.setAttribute('aria-hidden', 'false');
 };
 
 export const initAdminOrders = () => {
   if (!$('[data-admin-orders-body]')) return;
-  initOrderFilters({
-    body: $('[data-admin-orders-body]'),
-    count: '[data-admin-orders-count]',
-    search: $('[data-admin-order-search]'),
-    status: $('[data-admin-order-status-filter]')
-  });
+  renderOrders();
+
+  $('[data-admin-order-search]')?.addEventListener('input', renderOrders);
+  $('[data-admin-order-status]')?.addEventListener('change', renderOrders);
+  $('[data-admin-order-payment]')?.addEventListener('change', renderOrders);
 
   $('[data-admin-orders-export]')?.addEventListener('click', () => {
     exportCsv('vyrox-orders.csv', [
       ['Order', 'Date', 'Customer', 'Region', 'Method', 'Total', 'Status', 'Payment'],
-      ...effectiveOrders().map((order) => [order.id, order.date, order.customer, order.region, order.method, order.total, order.status, order.payment])
+      ...filteredOrders().map((order) => [order.id, order.date, order.customer, order.region, order.method, order.total, order.status, order.payment])
     ]);
   });
 
@@ -129,19 +143,7 @@ export const initAdminOrders = () => {
     const state = getAdminState();
     setAdminState({ orderStatus: { ...(state.orderStatus ?? {}), [select.dataset.adminOrderStatusSelect]: select.value } });
     toast('Demo order status updated in this browser.', { type: 'info', title: 'Status saved' });
-    const search = $('[data-admin-order-search]');
-    const status = $('[data-admin-order-status-filter]');
-    const body = $('[data-admin-orders-body]');
-    if (body) {
-      const query = String(search?.value ?? '').trim().toLowerCase();
-      const statusValue = status?.value ?? 'all';
-      const list = effectiveOrders().filter((order) => {
-        if (statusValue !== 'all' && order.status !== statusValue) return false;
-        return !query || `${order.id} ${order.customer} ${order.method} ${order.region}`.toLowerCase().includes(query);
-      });
-      body.innerHTML = list.map(orderRow).join('');
-      $$('[data-admin-orders-count]').forEach((node) => { node.textContent = String(list.length); });
-    }
+    renderOrders();
   });
 };
 
@@ -152,26 +154,25 @@ export const initAdminPayments = () => {
 
   const render = () => {
     const query = String($('[data-admin-payment-search]')?.value ?? '').trim().toLowerCase();
-    const filter = $('[data-admin-payment-status]')?.value ?? 'all';
-    const list = effectiveOrders().filter((order) => {
-      if (filter !== 'all' && order.payment !== filter) return false;
-      return !query || `${order.id} ${order.customer} ${order.method}`.toLowerCase().includes(query);
-    });
+    const list = effectiveOrders().filter((order) => !query || `${order.id} ${order.customer} ${order.method} ${order.reference}`.toLowerCase().includes(query));
     body.innerHTML = list.map((order) => `
       <tr>
         <td><p class="text-xs font-semibold">${escapeHtml(order.id)}</p><p class="text-[10px] text-subtle">${escapeHtml(order.date)}</p></td>
-        <td><p class="text-xs font-semibold">${escapeHtml(order.customer)}</p><p class="text-[10px] text-subtle">${escapeHtml(order.method || '—')}</p></td>
-        <td class="hidden md:table-cell text-[10px] text-subtle">${escapeHtml(order.reference || 'No reference')}</td>
+        <td><p class="text-xs font-semibold">${escapeHtml(order.customer)}</p><p class="text-[10px] text-subtle">${escapeHtml(order.email || '—')}</p></td>
+        <td class="text-[11px]"><p>${escapeHtml(order.method || '—')}</p><p class="text-[10px] text-subtle">${escapeHtml(order.reference || 'No reference')}</p></td>
         <td class="text-right font-semibold">${money(order.total)}</td>
         <td><span class="status ${order.payment === 'paid' ? 'status-paid' : order.payment === 'refunded' ? 'status-refunded' : 'status-unpaid'}">${escapeHtml(paymentLabel(order.payment))}</span></td>
         <td class="text-right"><span class="text-[10px] font-semibold uppercase tracking-wide2 text-subtle">Backend only</span></td>
       </tr>`).join('');
-    $('[data-admin-payments-empty]')?.classList.toggle('hidden', list.length > 0);
-    $$('[data-admin-payments-count]').forEach((node) => { node.textContent = String(list.length); });
+    const pending = list.filter((order) => order.payment !== 'paid' && order.payment !== 'refunded');
+    $$('[data-admin-payments-count]').forEach((node) => { node.textContent = String(pending.length); });
+    $$('[data-admin-payments-value]').forEach((node) => { node.textContent = money(pending.reduce((sum, order) => sum + Number(order.total || 0), 0)); });
   };
 
   $('[data-admin-payment-search]')?.addEventListener('input', render);
-  $('[data-admin-payment-status]')?.addEventListener('change', render);
+  $('[data-admin-proof-view]')?.addEventListener('click', () => {
+    toast('Proof-of-payment files are never uploaded in Phase 1. Verification belongs to the Phase 4 backend.', { type: 'info', title: 'Preview unavailable' });
+  });
   $('[data-admin-payments-export]')?.addEventListener('click', () => {
     exportCsv('vyrox-payments.csv', [
       ['Order', 'Date', 'Customer', 'Method', 'Reference', 'Total', 'Payment state'],
@@ -192,32 +193,24 @@ export const initAdminCustomers = () => {
   });
 
   const render = () => {
-    const query = String($('[data-admin-customer-search]')?.value ?? '').trim().toLowerCase();
-    const region = $('[data-admin-customer-region]')?.value ?? 'all';
-    const list = customers().filter((customer) => {
-      if (region !== 'all' && customer.region !== region) return false;
-      return !query || `${customer.name} ${customer.email} ${customer.phone}`.toLowerCase().includes(query);
-    });
-    body.innerHTML = list.map((customer) => `
+    body.innerHTML = customers().map((customer) => `
       <tr>
         <td>
           <div class="flex items-center gap-3">
             <span class="flex h-8 w-8 shrink-0 items-center justify-center bg-ink font-display text-[10px] text-white">${escapeHtml(customer.name.split(' ').map((part) => part[0]).join('').slice(0, 2))}</span>
-            <div class="min-w-0"><p class="truncate text-xs font-semibold">${escapeHtml(customer.name)}</p><p class="truncate text-[10px] text-subtle">${escapeHtml(customer.email)}</p></div>
+            <p class="truncate text-xs font-semibold">${escapeHtml(customer.name)}</p>
           </div>
         </td>
-        <td class="hidden md:table-cell text-[11px]">${escapeHtml(customer.region)}</td>
+        <td class="text-[11px] text-subtle">${escapeHtml(customer.email)}</td>
+        <td class="hidden md:table-cell text-[11px]">${escapeHtml(customer.phone)}</td>
+        <td class="hidden lg:table-cell text-[11px]">${escapeHtml(customer.region)}</td>
         <td class="text-right font-semibold">${customer.orders}</td>
-        <td class="hidden sm:table-cell text-right">${money(customer.spent)}</td>
+        <td class="text-right">${money(customer.spent)}</td>
         <td><span class="status ${customer.status === 'active' ? 'status-delivered' : 'status-cancelled'}">${escapeHtml(customer.status)}</span></td>
         <td class="text-right"><button type="button" class="text-[10px] font-bold uppercase tracking-wide2 text-red" data-customer-view="${escapeHtml(customer.id)}">View</button></td>
       </tr>`).join('');
-    $('[data-admin-customers-empty]')?.classList.toggle('hidden', list.length > 0);
-    $$('[data-admin-customers-count]').forEach((node) => { node.textContent = String(list.length); });
   };
 
-  $('[data-admin-customer-search]')?.addEventListener('input', render);
-  $('[data-admin-customer-region]')?.addEventListener('change', render);
   $('[data-admin-customers-export]')?.addEventListener('click', () => {
     exportCsv('vyrox-customers.csv', [
       ['ID', 'Name', 'Email', 'Phone', 'Region', 'Orders', 'Spent', 'Joined', 'Status'],
@@ -229,15 +222,15 @@ export const initAdminCustomers = () => {
     const button = event.target.closest('[data-customer-view]');
     if (!button) return;
     const customer = customers().find((item) => item.id === button.dataset.customerView);
-    const host = $('[data-admin-customer-view]');
+    const host = $('[data-admin-customer-detail]');
     if (!customer || !host) return;
     const orders = effectiveOrders().filter((order) => order.customer === customer.name);
     host.innerHTML = `
-      <div class="flex items-start justify-between gap-3 border-b border-line p-5">
+      <div class="flex items-start justify-between gap-3 border-b border-line pb-4">
         <div><p class="text-[9px] font-bold uppercase tracking-brand text-subtle">Customer</p><h2 class="mt-1 font-display text-2xl uppercase leading-none">${escapeHtml(customer.name)}</h2><p class="mt-1 text-[10px] text-subtle">${escapeHtml(customer.email)}</p></div>
         <button type="button" class="icon-btn" data-admin-customer-close aria-label="Close customer">${icon('x', 'h-4 w-4')}</button>
       </div>
-      <div class="space-y-5 p-5">
+      <div class="space-y-5 pt-5">
         <div class="grid grid-cols-2 gap-3">
           <div class="border border-line bg-panel p-3"><p class="text-[9px] font-bold uppercase tracking-wide2 text-subtle">Orders</p><p class="font-display text-2xl leading-none">${customer.orders}</p></div>
           <div class="border border-line bg-panel p-3"><p class="text-[9px] font-bold uppercase tracking-wide2 text-subtle">Lifetime</p><p class="font-display text-2xl leading-none">${money(customer.spent)}</p></div>
@@ -256,13 +249,17 @@ export const initAdminCustomers = () => {
         </div>
         <p class="border border-line bg-panel p-3 text-[10px] leading-relaxed text-subtle">Customer records are sample data. Account management, password resets and GDPR-style exports require the Phase 3 backend.</p>
       </div>`;
-    $('[data-admin-customer-drawer]')?.classList.add('is-open');
+    const drawer = $('[data-admin-customer-drawer]');
+    drawer?.classList.add('is-open');
+    drawer?.setAttribute('aria-hidden', 'false');
   });
 
   document.addEventListener('click', (event) => {
-    if (event.target.closest('[data-admin-customer-close]')) $('[data-admin-customer-drawer]')?.classList.remove('is-open');
+    if (!event.target.closest('[data-admin-customer-close]')) return;
+    const drawer = $('[data-admin-customer-drawer]');
+    drawer?.classList.remove('is-open');
+    drawer?.setAttribute('aria-hidden', 'true');
   });
 
   render();
-  void readStatus;
 };

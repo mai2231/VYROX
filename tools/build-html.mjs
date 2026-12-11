@@ -30,6 +30,7 @@ const partials = {
   scripts: partial('scripts'),
   adminHead: partial('admin-head'),
   adminShell: partial('admin-shell'),
+  adminOverlays: partial('admin-overlays'),
   adminScripts: partial('admin-scripts')
 };
 
@@ -42,7 +43,7 @@ const parsePage = (raw) => {
   const match = raw.match(/^\s*<!--([\s\S]*?)-->/);
   const meta = {};
   if (match && match[1].includes('@page')) {
-    for (const [, key, value] of match[1].matchAll(/@(\w+):\s*(.+)/g)) {
+    for (const [, key, value] of match[1].matchAll(/@(\w+):\s*([\s\S]*?)(?=\s*@\w+:|$)/g)) {
       meta[key.toLowerCase()] = value.trim();
     }
   }
@@ -80,6 +81,7 @@ for (const file of pages) {
   if (isAdmin) {
     html = applyTokens(partials.adminHead, tokens)
       + applyTokens(partials.adminShell, tokens)
+      + applyTokens(partials.adminOverlays, tokens)
       + applyTokens(partials.adminScripts, tokens);
   } else {
     html = applyTokens(partials.head, tokens)

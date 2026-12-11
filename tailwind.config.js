@@ -7,10 +7,11 @@ export default {
       colors: {
         ink: '#111111',
         red: '#E31B32',
+        'red-dark': '#C4162B',
         'red-bright': '#F0354B',
         charcoal: '#1C1C1F',
         muted: '#A1A1AA',
-        soft: '#F5F5F5',
+        soft: 'rgb(var(--panel) / <alpha-value>)',
         surface: 'rgb(var(--surface) / <alpha-value>)',
         panel: 'rgb(var(--panel) / <alpha-value>)',
         line: 'rgb(var(--line) / <alpha-value>)',

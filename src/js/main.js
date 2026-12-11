@@ -7,8 +7,6 @@ import { initProducts } from './products.js';
 import { initCart } from './cart.js';
 import { initContent } from './content.js';
 import { initRecentlyViewed } from './recently-viewed.js';
-import { initCompare } from './compare.js';
-import { initConfirmation } from './confirmation.js';
 
 const page = document.body.dataset.page || 'home';
 const isAdmin = document.body.hasAttribute('data-admin');
@@ -21,8 +19,6 @@ initProducts();
 initCart();
 initContent();
 initRecentlyViewed();
-initCompare();
-initConfirmation();
 
 const storefront = {
   home: () => import('./home.js').then((m) => m.initHome()),

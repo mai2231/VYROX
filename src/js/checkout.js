@@ -1,5 +1,5 @@
 /** Checkout steps, delivery, payment interface, demo order placement. */
-import { getCart, addOrder, clearCart, getDemoAccount } from './store.js';
+import { getCart, addOrder, clearCart, getDemoAccount, getAddresses, setAddresses } from './store.js';
 import { totals, couponFor, formatPHP } from './pricing.js';
 import { $, $$, icon, escapeHtml, toast, money } from './ui.js';
 import { getCouponCode, setCouponCode, renderCart } from './cart.js';
@@ -98,8 +98,19 @@ const goStep = (step) => {
 const validateStep = (step) => {
   const panel = $(`[data-step="${step}"]`);
   if (!panel) return true;
-  const form = $('form[data-checkout]');
   let valid = true;
+
+  // Clear stale messages before re-checking this step.
+  $$('[data-rules]', panel).forEach((field) => {
+    field.classList.remove('input-invalid');
+    field.removeAttribute('aria-invalid');
+    const error = document.querySelector(`[data-error-for="${field.id}"]`);
+    if (error) {
+      error.textContent = '';
+      error.hidden = true;
+    }
+  });
+
   $$('[data-rules]', panel).forEach((field) => {
     const rules = field.dataset.rules.split('|');
     const value = field.type === 'checkbox' ? (field.checked ? 'on' : '') : field.value.trim();
@@ -110,11 +121,21 @@ const validateStep = (step) => {
         const error = document.querySelector(`[data-error-for="${field.id}"]`);
         if (error) { error.textContent = 'This field is required.'; error.hidden = false; }
       }
+      if (rule === 'checked' && !field.checked) {
+        valid = false;
+        field.classList.add('input-invalid');
+        const error = document.querySelector(`[data-error-for="${field.id}"]`);
+        if (error) { error.textContent = 'Confirm this to continue.'; error.hidden = false; }
+      }
       if (rule === 'email' && value && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(value)) {
         valid = false;
         field.classList.add('input-invalid');
       }
       if (rule === 'phone' && value && !/^(?:\+63|0)9\d{9}$/.test(value.replaceAll(' ', ''))) {
+        valid = false;
+        field.classList.add('input-invalid');
+      }
+      if (rule === 'postal' && value && !/^\d{4}$/.test(value)) {
         valid = false;
         field.classList.add('input-invalid');
       }
@@ -150,10 +171,31 @@ const placeOrder = () => {
     toast('Your bag is empty.', { type: 'error' });
     return;
   }
+  if (!validateStep(3)) { goStep(3); return; }
   const form = $('form[data-checkout]');
   const value = (name) => form.querySelector(`[name="${name}"]`)?.value?.trim() || '';
   const t = orderTotals();
   const now = new Date();
+
+  if (form.querySelector('[name="saveAddress"]')?.checked) {
+    const addresses = [...getAddresses()];
+    const address = {
+      id: `ADR-${Date.now()}`,
+      label: 'Checkout',
+      name: `${value('firstName')} ${value('lastName')}`.trim() || getDemoAccount().firstName,
+      phone: value('phone'),
+      line1: value('line1'),
+      line2: value('line2'),
+      city: value('city'),
+      region: state.region,
+      postal: value('postal'),
+      isDefault: false
+    };
+    if (!addresses.some((item) => item.line1 === address.line1 && item.city === address.city)) {
+      setAddresses([...addresses, address]);
+    }
+  }
+
   const order = {
     id: `VYX-${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`,
     customer: `${value('firstName')} ${value('lastName')}`.trim() || 'Demo customer',
@@ -256,6 +298,12 @@ export const initCheckout = () => {
   document.addEventListener('input', (event) => {
     if (event.target.matches('[data-checkout] [name]')) {
       event.target.classList.remove('input-invalid');
+      event.target.removeAttribute('aria-invalid');
+      const error = document.querySelector(`[data-error-for="${event.target.id}"]`);
+      if (error) {
+        error.textContent = '';
+        error.hidden = true;
+      }
     }
   });
 

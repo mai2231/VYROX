@@ -1,0 +1,14 @@
+<!-- admin-only feedback layers: confirm dialog + toasts -->
+<div id="confirm-modal" class="fixed inset-0 z-[95] hidden items-center justify-center bg-ink/70 p-4 backdrop-blur-sm" data-confirm-modal role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="w-full max-w-sm border border-line bg-surface p-6 shadow-panel anim-scale-in">
+    <p class="eyebrow">Please confirm</p>
+    <h2 id="confirm-title" data-confirm-title class="mt-2 font-display text-2xl uppercase">Are you sure?</h2>
+    <p data-confirm-body class="mt-2 text-sm text-subtle">This demo action cannot be undone.</p>
+    <div class="mt-6 flex justify-end gap-2">
+      <button type="button" class="btn btn-outline btn-sm" data-confirm-cancel>Cancel</button>
+      <button type="button" class="btn btn-primary btn-sm" data-confirm-ok>Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div data-toast-host class="pointer-events-none fixed bottom-4 right-4 z-[100] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2" aria-live="polite" aria-atomic="false"></div>

@@ -84,15 +84,17 @@ const renderCompare = () => {
     renderCompare();
     toast('Removed from comparison.', { type: 'info', title: 'Comparison' });
   }));
-  $('[data-compare-clear-all]')?.addEventListener('click', () => {
-    store.clearCompared();
-    renderCompare();
-    toast('Comparison cleared.', { type: 'info', title: 'Comparison' });
-  });
 };
 
 export const initCompare = () => {
   if (!$('[data-compare-table]')) return;
   renderCompare();
   store.subscribe(renderCompare);
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('[data-compare-clear], [data-compare-clear-all]')) return;
+    store.clearCompared();
+    renderCompare();
+    toast('Comparison cleared.', { type: 'info', title: 'Comparison' });
+  });
 };

@@ -25,13 +25,14 @@ const expected = [
   'checkout.html', 'login.html', 'register.html', 'forgot-password.html', 'profile.html',
   'addresses.html', 'wishlist.html', 'orders.html', 'tracking.html', 'about.html',
   'contact.html', 'faq.html', 'privacy-policy.html', 'terms.html',
+  'compare.html', 'confirmation.html',
   'admin/index.html', 'admin/products.html', 'admin/categories.html', 'admin/orders.html',
   'admin/customers.html', 'admin/inventory.html', 'admin/payments.html', 'admin/reviews.html',
   'admin/coupons.html', 'admin/reports.html', 'admin/settings.html', 'admin/users.html'
 ];
 
 const missing = expected.filter((page) => !existsSync(resolve(root, page)));
-console.log(`Pages: ${expected.length - missing.length}/31 exist`);
+console.log(`Pages: ${expected.length - missing.length}/${expected.length} exist`);
 assert.ok(missing.length === 0, `Missing pages: ${missing.join(', ')}`);
 
 let totalErrors = 0;
@@ -43,6 +44,7 @@ for (const page of expected) {
 
   // Title, skip link, footer
   assert.ok(document.title && document.title !== 'VYROX', `${page}: missing real title`);
+  assert.ok(!/@(desc|page|title):/.test(document.title), `${page}: metadata leaked into title`);
   assert.ok(document.querySelector('.skip-link'), `${page}: missing skip link`);
   assert.ok(document.querySelector('footer'), `${page}: missing footer`);
 

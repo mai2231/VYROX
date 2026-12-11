@@ -31,17 +31,7 @@ const serve = async (req, res) => {
   if (path.includes('..')) return notFound(res);
 
   const file = resolve(root, path.slice(1));
-  if (!existsSync(file) || !file.startsWith(root)) {
-    // Fall back to index.html for SPA-style page queries served from root.
-    const index = resolve(root, 'index.html');
-    if (existsSync(index)) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(readFileSync(index, 'utf8'));
-    } else {
-      notFound(res);
-    }
-    return;
-  }
+  if (!existsSync(file) || !file.startsWith(root)) return notFound(res);
 
   const type = mime[extname(file)] || 'application/octet-stream';
   res.writeHead(200, { 'Content-Type': type });
